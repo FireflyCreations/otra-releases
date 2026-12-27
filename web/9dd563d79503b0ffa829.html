@@ -267,12 +267,18 @@ const VERB={is:'are',was:'were',has:'have',does:'do',goes:'go','doesn’t':'don�
  plural=v=>VERB[v]||(/(ss|ous|us|[^aeiou]s)$/.test(v)&&!/[^s]s$/.test(v)?v:/[^aeiou]ies$/.test(v)?v.slice(0,-3)+'y':/(ch|sh|ss|x|zz)es$/.test(v)?v.slice(0,-2):/[^s]s$/.test(v)?v.slice(0,-1):v);
 const capLike=(m,w)=>/^[A-Z]/.test(m)?w[0].toUpperCase()+w.slice(1):w;
 function proPlain(t,P_=PR){const PRO=PROS[P_];t=t.replace(/\bNacho\b/g,NM);if(!PRO)return t;
- if(P_==='they')t=t.replace(/\b([Dd]oes|[Ii]s|[Ww]as|[Hh]as) he\b/g,(m,v)=>capLike(v,VERB[v.toLowerCase()])+' he').replace(/\b([Hh]e)(’s)?( (?:just|never|always|finally|really|only|already|still|also|now|even|once))?( [a-z’]+)?((?: and| but|,) [a-z’]+s\b)?/g,(m,h,s,adv='',v='',two='')=>{const w=v.trim();
-  if(s)return h+(/^(been|got|had|heard|seen|gone|met|made|run|forgotten|thrown|said|come)$/.test(w)?'’ve':'’re')+adv+v+two;
+ if(P_==='they')t=t.replace(/\b([Dd]oes|[Ii]s|[Ww]as|[Hh]as) he\b/g,(m,v)=>capLike(v,VERB[v.toLowerCase()])+' he').replace(/\b([Hh]e)(’s)?( (?:just|never|always|finally|really|only|already|still|also|now|even|once))?( [a-z’]+)?((?: and| but|,)(?: still)? [a-z’]+s\b)?/g,(m,h,s,adv='',v='',two='')=>{const w=v.trim();
+  if(s)return h+(/^(been|got|had|heard|seen|gone|met|made|run|forgotten|thrown|said|come|worked|lost)$/.test(w)?'’ve':'’re')+adv+v+two.replace(/ still ([a-z’]+s)$/,(m,x)=>' still '+plural(x));
   // "Does he know", "can he tell": the verb after those is already plain
   return h+adv+(w?' '+plural(w):'')+two.replace(/([a-z’]+)$/,x=>/^(his|this|us|yes|always|tacos|pesos|friends|as|its|thanks)$/.test(x)?x:plural(x))});
  return t.replace(/\b(himself|him|his|he)(?![a-záéíóúñ])/gi,m=>capLike(m,PRO[m.toLowerCase()]))}
 const pro=t=>typeof t!=='string'?t:t.split(/(“[^”]*”|<[^>]*>)/).map((x,i)=>i%2?x.replace(/\bNacho\b/g,NM):proPlain(x)).join('');
+// The friend at the bar in "Who's who", "Make plans" and the units after them is the bartender you picked. Those cues were written for a woman or a man;
+// anyone else in them (your friend, Ana, Beto) keeps their own she or he.
+const FRIEND={lety:'she',beto:'he'},THIRD=new Set(['Order for her.','She’s free. Say so.','She hasn’t said a word. Explain.','Help someone spot her in the crowd.','You called her this morning.','Ana has it. You handed it to her.']);
+function friendCue(t,who){if(typeof t!=='string'||THIRD.has(t))return t;if(FRIEND[who]==='he')return pro(t);
+ t=t.replace(/\b(h)(e|im|is|imself)\b/gi,'$1\u200d$2').replace(/\bHers\b/g,PR==='she'?'Hers':PR==='he'?'H\u200dis':'Theirs').replace(/\b([Ss])he\b/g,(m,a)=>a==='S'?'He':'he').replace(/\b([Hh])er\b(?= (?:name|Wednesday|book|coffee|pockets|friend|bag)\b)/g,'$1is').replace(/\b([Hh])er\b/g,'$1im');
+ return pro(t).replace(/\u200d/g,'')}
 const named=t=>typeof t==='string'?t.replace(/\bNacho\b/g,NM):t;
 // goes through a list or table in place, texts only
 function each_(o,f){if(Array.isArray(o)||o&&Object.getPrototypeOf(o)===Object.prototype)for(const k of Object.keys(o)){const v=o[k];if(typeof v==='string')o[k]=f(v);else if(v&&typeof v==='object'&&!(v instanceof RegExp))each_(v,f)}return o}
@@ -331,6 +337,7 @@ function setTable(){
    for(const s of L.s||[])learnerLine(s,0);
    for(const s of L.r||[]){learnerLine(s,2)}
    if(barUnit(u)){for(const s of L.s||[])s[2]=pro(s[2]);for(const s of L.r||[])s[4]=pro(s[4]);if(L.tip)L.tip=named(L.tip)}
+   if(FRIEND[u.who]){for(const s of L.s||[])s[2]=friendCue(s[2],u.who);for(const s of L.r||[]){for(const i of[0,1,5,6])s[i]=s[i].replace(/\b(Me llamo|My name is) Chavela\b/,'$1 '+NM);s[4]=friendCue(s[4],u.who)}}
   }}
  for(const s of Object.values(SC)){const mine_=s.who==='chuy',f=mine_?pro:named;for(const k of['t','set','name'])s[k]=f(s[k]);s.open=s.open.map(named);s.goals=s.goals.map(f);for(const p of s.p){learnerLine(p,'es');p.cue=f(p.cue)}}
 }
@@ -406,7 +413,7 @@ chavela:{origin:[['Era mi sueño.','It was my dream.'],['Mi papá me ayudó much
  boss:[['¡Yo! Es mi bar.','Me! It’s my bar.']],
  nacho:[['Es mi amigo. Es muy coqueto.','He’s my friend. He’s a big flirt.'],['Es muy buena gente. Pero el sábado nunca está. ¡Qué raro!','He’s good people. But he’s never here on Saturday. How strange!'],['¡Tiene una gatita! Se llama Botitas.','He has a kitten! Her name is Botitas.']],
  chavela:[['¡Soy yo!','That’s me!']],cruz:[['Cruz trabaja aquí. Le encantan las películas viejas.','Cruz works here. They love old movies.'],['Cruz tiene un perro. ¡Es muy tonto!','Cruz has a dog. He’s very silly!']]},
-cruz:{origin:[['Vine por unas fotos. ¡Y aquí estoy!','I came for some pictures. And here I am!']],met:[['Vine por unas fotos y conocí a Chavela.','I came for some pictures and I met Chavela.'],['Fue como una película.','It was like a movie.']],go:[['A La Lagunilla, el domingo. ¡Hay de todo!','To La Lagunilla, the flea market, on Sunday. It has everything!']],rec:[['Un carajillo. O un mezcal, ¡claro!','A carajillo, coffee with liqueur. Or a mezcal, of course!']],sign:[['Soy Piscis.','I’m a Pisces.']],bday:[['En marzo.','In March.']],eng:[['Sí, por las películas. ¡Pero aquí, español!','Yes, from the movies. But here, Spanish!']],travel:[['A Hollywood, ¡claro!','To Hollywood, of course!']],worst:[['Uno que habló toda la película.','One who talked through the whole movie.']],fear:[['Nada. Me encanta el… ¡No, nada!','Nothing. I love… No, nothing!']],dream:[['Estrella de cine.','A movie star.']],tats:[['Sí, ¡muchos! Todos tienen una historia.','Yes, lots! They all have a story.'],['Sí. Mi cámara, la luna… ¡y Bolillo!','Yes. My camera, the moon… and Bolillo!'],['Tengo a Bolillo en el brazo.','I have Bolillo on my arm.'],['¿Ese? Es… ¡un pájaro!','That one? It’s… a bird! (It’s a bat.)']],hang:[['Una torta ahogada.','A torta ahogada, a sandwich drowned in salsa.']],
+cruz:{origin:[['Vine por unas fotos. ¡Y aquí estoy!','I came for some pictures. And here I am!']],met:[['Vine por unas fotos y conocí a Chavela.','I came for some pictures and I met Chavela.'],['Fue como una película.','It was like a movie.']],go:[['A La Lagunilla, el domingo. ¡Hay de todo!','To La Lagunilla, the flea market, on Sunday. It has everything!']],rec:[['Un carajillo. O un mezcal, ¡claro!','A carajillo, coffee with liqueur. Or a mezcal, of course!']],sign:[['Soy Piscis.','I’m a Pisces.']],bday:[['En marzo.','In March.']],eng:[['Sí, por las películas. ¡Pero aquí, español!','Yes, from the movies. But here, Spanish!']],travel:[['A Hollywood, ¡claro!','To Hollywood, of course!']],worst:[['Uno que habló toda la película.','One who talked through the whole movie.']],fear:[['Nada. Me encanta el… ¡No, nada!','Nothing. I love… No, nothing!']],dream:[['Estrella de cine.','A movie star.']],tats:[['Sí, ¡muchos! Todos tienen una historia.','Yes, lots! They all have a story.'],['Sí. Mi cámara, la luna… ¡y Bolillo!','Yes. My camera, the moon… and Bolillo!'],['Tengo a Bolillo en el brazo.','I have Bolillo on my arm.'],['Mira: Nacho, Chavela y yo. ¡Mi familia!','Look: Nacho, Chavela and me. My family!'],['¿Ese? Es… ¡un pájaro!','That one? It’s… a bird! (It’s a bat.)']],hang:[['Una torta ahogada.','A torta ahogada, a sandwich drowned in salsa.']],
  games:[['¡Me encanta la lotería!','I love lotería! It’s a bit like bingo, with pictures.'],['¡Sí! Lotería con mis amigos.','Yes! Lotería with my friends.']],friends:[['¡Sí, muchos!','Yes, a lot!'],['Sí, muchos. Salimos mucho.','Yes, a lot. We go out a lot.']],
  art:[['Sí. Me gusta mucho tomar fotos.','Yes. I really like taking pictures.'],['Sí, tengo una cámara vieja.','Yes, I have an old camera.']],
  galan:[['No sé. Nunca está aquí con Nacho. ¡Qué raro!','I don’t know. He’s never here with Nacho. How strange!'],['Es un secreto. Yo solo tomo las fotos.','It’s a secret. I just take the pictures.']],joke:[['Uno de Don Pancho: ¿Qué hace una abeja en el gimnasio? ¡Zumba!','One of Don Pancho’s: What does a bee do at the gym? Zumba! (“Zumba” also means “it buzzes”.)']],mom:[['Mi familia vive en Guadalajara.','My family lives in Guadalajara.']],
@@ -457,8 +464,8 @@ function setLives(){
  if(TOPIC.luchas?.me)TOPIC.luchas.me=['¡Sí! Me gustan mucho.','Yes! I like it a lot.'];
  if(BAR==='chavela'&&TOPIC.work?.me)TOPIC.work.me=['Yo trabajo aquí. Es mi bar.','I work here. It’s my bar.'];
 }
-// in a lesson, the friend from the bar is one of the three. Drivers, the hotel and the airline keep their own faces
-const CAST={lety:'chavela',beto:'nacho'};
+// in a lesson, the friend from the bar is the bartender you picked (their name and cues: friendCue in people.js). Drivers, the hotel and the airline keep their own faces
+const CAST={lety:BAR,beto:BAR};
 // ---------- the flirting and dating units: who you are, who you like, or none of it (adapt.py puts this in the page, right after people.js)
 // about.gender: f, m, e, or n for "rather not say". about.into: any of m, w, e, or just n. about.date: who sits down next to you, picked from those.
 // about.nodate: the three units are skipped. The page is built around all of this, so a change starts it again.
@@ -540,7 +547,7 @@ const goOn=()=>{const id=kept_('otra-go');if(!id)return false;keep_('otra-go',''
 const datesLine=()=>NODATE?`<p style="margin-top:8px">You skipped these units. They’re here if you change your mind.</p><button class="btn" data-a="dedit" style="margin-top:10px">Bring them back</button>`
  :`<p style="margin-top:8px">${about.into===undefined?'The dating lessons can fit who you are and who you like. You’ll be asked before the first one, or answer now.':about.into[0]==='n'?'You’d rather not say who you’re attracted to, so every line fits anyone.':`You’re attracted to ${about.into.map(k=>INTO.find(x=>x[0]===k)[1].toLowerCase()).join(' and ')}. ${DN} is the one smiling at you.`}${about.into===undefined?'':` It decides the words you learn, like “${MYP[0]}”.`}</p><div class="row" style="margin-top:10px"><button class="btn" data-a="dedit">${about.into===undefined?'Answer':'Change it'}</button><button class="txt" data-a="dskip">Skip these units</button></div>`;
 setDates();setTable();
-COURSE.forEach((u,ui)=>{const base={who:u.who,name:(SC[u.sc[0]]||Object.values(SC).find(x=>x.who===u.who)||SC.bar1).name,block:1,unit:ui,open:['',''],goals:[]};
+COURSE.forEach((u,ui)=>{const base={who:u.who,name:CAST[u.who]?NM:(SC[u.sc[0]]||Object.values(SC).find(x=>x.who===u.who)||SC.bar1).name,block:1,unit:ui,open:['',''],goals:[]};
   const ls=u.L.map((L,li)=>({...base,id:u.k+L.k,t:L.t,set:'You’ll '+L.can+'.',L,num:li+1,p:L.s.map(([es,en,cue])=>({es,en,cue}))}));
   CH.push({lv:lvOf(u),n:`${unitNo(ui)}. ${u.t}`,o:u.o,i:'bar',s:[...ls,{...base,id:u.k+'r',t:'Rehearsal',set:'Everything from this unit, as one conversation.',reh:1,num:u.L.length+1,p:u.L.flatMap(L=>L.r).map(x=>({es:x[2],en:x[3],cue:x[4]}))},...u.sc.map(id=>SC[id])]})});
 const WORDS={};COURSE.forEach(u=>u.L.forEach(L=>L.w.forEach(([es,en,pic,met])=>{if(!met||!WORDS[es])WORDS[es]={es,en,pic}})));
@@ -639,7 +646,12 @@ function known(s){if(s.step!=='warm'||!s.q)return s;const ok=new Set([...learned
   const bad=q=>q.x&&/^Nobody taught you/.test(q.x.cue||'')&&norm(q.x.es).some(w=>!ok.has(w)),here=s.q[s.qi];
   if(here&&bad(here))s.res=null;
   const t=taughtOnly();s.q=s.q.filter((q,i)=>i<s.qi||!bad(q)&&!(q.rev===1&&!q.wd&&q.x&&!t(phr[slug(q.x.es)]||q.x)));return s}
-function resume(){let s=parked();if(!s)return go('home');s=known(s);{const x=s.s.hang?HANG:ALL.find(x=>x.id===s.s.id);if(x)s.s.name=x.name}if(s.step==='warm'&&!s.q[s.qi]){unpark();return go('home')}hush();ses=s;view='play';busy=false;msg='';
+// a lesson saved before an update, or with another bartender, keeps your place but takes its lines from the lessons as they are now
+function fresh_(s){if(!s.s?.block||!s.q||s.s.bld)return s;const now=ALL.find(x=>x.id===s.s.id);if(!now)return s;const Ls=now.reh?COURSE[now.unit].L:[now.L],R=Ls.flatMap(L=>L.r),S=Ls.flatMap(L=>L.s);
+  if(s.cards?.length===now.p.length)s.cards.forEach((c,i)=>{if(c.es===now.p[i].es)c.cue=now.p[i].cue});s.s={...s.s,...now};
+  for(const q of s.q){const es=q.x?.es??s.cards?.[q.i]?.es;if(q.say){const r=R.find(r=>r[2]===es);if(!r)continue;q.say=[r[0],r[1]];if(q.x)q.x.cue=r[4];if(q.v==='reply'&&q.o){const w=[r[5],r[6]];q.o=q.o.map((t,i)=>i===q.a?r[2]:w.shift()||t)}}
+    else if(q.x?.cue){const l=S.find(l=>l[0]===es);if(l&&!q.rev&&!q.bld)q.x.cue=l[2]}}return s}
+function resume(){let s=parked();if(!s)return go('home');s=fresh_(known(s));{const x=s.s.hang?HANG:ALL.find(x=>x.id===s.s.id);if(x)s.s.name=x.name}if(s.step==='warm'&&!s.q[s.qi]){unpark();return go('home')}hush();ses=s;view='play';busy=false;msg='';
   if(ses.hold){const u=ses.turns.findLast(t=>t.ask);if(u)ses.hold.u=u;else ses.hold=null}
   try{if(ses.step==='scene'&&ses.s.hang&&dic&&synth()){goLive();const l=ses.turns.at(-1);return}if(ses.step==='scene'){scene();const l=ses.turns.at(-1);if(l.r==='u'&&!ses.over)reply()}else ex()}catch{unpark();go('home')}}
 
@@ -648,7 +660,7 @@ const CLIPS=new Map(),clipsIn=Promise.all(['clips.json','words.json','course.jso
 // ---------- a bartender's own recorded voice (adapt.py puts this in the page; shim.js asks it first whenever something is to be said in Spanish)
 // OWNERS: who has every line recorded. Nobody goes in here half done, or the voice changes in the middle of a lesson.
 // <bartender>.json holds key -> mp3. A key is the line as rkey spells it, with a ? at the end for a question: "¿neta?" and "neta" are not said the same way.
-const VOX=new Map(),OWNERS=[],okey=t=>rkey(t)+(/\?["”)\s]*$/.test(t)?'?':'');
+const VOX=new Map(),OWNERS=['cruz'],okey=t=>rkey(t)+(/\?["”)\s]*$/.test(t)?'?':'');
 const ownIn=OWNERS.includes(BAR)?fetch(BAR+'.json').then(r=>r.json()).then(o=>{for(const k in o)VOX.set(k,o[k])}).catch(()=>{}):Promise.resolve();
 // The whole line if it was recorded, else its sentences one by one, longest stretches first. Any part missing: null, and the phone says all of it, so one line is never two voices.
 function ownBits(t){if(!VOX.size||!t)return null;const s=t.match(/[^.!?…]+[.!?…]+["”)]*\s*|[^.!?…]+$/g)||[t],out=[];
@@ -684,7 +696,7 @@ let ac=null;const wake=()=>{try{ac??=new AudioContext();ac.resume()}catch{}};
 function ding(k){try{navigator.vibrate?.(k==='no'?[60]:[25])}catch{}if(!ac||hushed())return;const n={ok:[660,880],goal:[523,659,784,1047],no:[240,200]}[k],t=ac.currentTime+.02;
   n.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),a=t+i*.09;o.type=k==='no'?'sine':'triangle';o.frequency.value=f;g.gain.setValueAtTime(0,a);g.gain.linearRampToValueAtTime(.16,a+.015);g.gain.exponentialRampToValueAtTime(.001,a+.32);o.connect(g).connect(ac.destination);o.start(a);o.stop(a+.35)})}
 const vkey=(t,w)=>{const k=rkey(t),v=k+'-'+(MEN.includes(w)?'m':'f');return CLIPS.has(v)?v:k};
-function speakAs(t,w){if(hushed())return;const k=vkey(t,w);if(!CLIPS.has(k)||synth()){asWho=w;try{return speak(t)}finally{asWho=''}}hush();au=new Audio('data:audio/mpeg;base64,'+CLIPS.get(k));au.play().catch(()=>{})}
+function speakAs(t,w){if(hushed())return;if(ses?.s?.block&&CAST[w])w='chuy';const k=vkey(t,w);if(!CLIPS.has(k)||synth()){asWho=w;try{return speak(t)}finally{asWho=''}}hush();au=new Audio('data:audio/mpeg;base64,'+CLIPS.get(k));au.play().catch(()=>{})}
 function speak(t,slow){hush();if(hushed())return;
   if(rec(t))return clip(t,slow).catch(e=>{if(!/Abort|NotAllowed/.test(e.name))voice(t,slow)});voice(t,slow)}
 function voice(t,slow){if(tts)return tts.speak(t,{language:'es-MX',rate:slow?.7:pacey()}).catch(e=>{if(e.code==='not_granted'){tts=null;speak.off=true}else if(e.code==='unavailable')tts=null});utter(t,slow)}
